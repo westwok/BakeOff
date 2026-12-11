@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Plan a bake{% endblock %}
 {% block content %}
-<h1>Plan a bake</h1>
-<form method="post" action="{{ url_for('main.plan_bake') }}">
+<h1 class="no-print">Plan a bake</h1>
+{% if results %}
+<h1 class="print-only">Planned bake - {{ bake_date.strftime('%A %d %B %Y') }}</h1>
+{% if notes %}<p class="print-only">{{ notes }}</p>{% endif %}
+{% endif %}
+<form method="post" action="{{ url_for('main.plan_bake') }}" class="no-print">
   <div class="card toolbar">
     <label>Bake date <input type="date" name="bake_date" value="{{ bake_date.isoformat() }}"></label>
     <input name="notes" value="{{ notes }}" placeholder="Note for the email (optional)" size="40">

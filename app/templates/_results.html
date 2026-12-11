@@ -76,7 +76,7 @@
   </tbody>
 </table>
 {% if g.email %}
-<h3>Email for {{ g.name }}</h3>
+<h3 class="email-title">Email for {{ g.name }}</h3>
 <div class="email" id="email-body-{{ loop.index }}">{{ g.email }}</div>
 <p class="no-print"><button type="button" onclick="copyEmail(this, 'email-body-{{ loop.index }}')">Copy email text</button></p>
 {% endif %}
