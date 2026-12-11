@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BakeOff{% endblock %} · BakeOff</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('main.home') }}">BakeOff</a>
+  <nav>
+    {% set ep = request.endpoint or '' %}
+    <a href="{{ url_for('main.plan_bake') }}" class="{{ 'active' if ep in ('main.plan_bake', 'main.bake_reuse') }}">Plan a bake</a>
+    <a href="{{ url_for('main.bakes') }}" class="{{ 'active' if ep in ('main.bakes', 'main.bake') }}">Past bakes</a>
+    <a href="{{ url_for('main.recipes') }}" class="{{ 'active' if ep.startswith('main.recipe') }}">Recipes</a>
+    <a href="{{ url_for('main.ingredients') }}" class="{{ 'active' if ep.startswith('main.ingredient') }}">Ingredients &amp; prices</a>
+    <a href="{{ url_for('main.recipients') }}" class="{{ 'active' if ep.startswith('main.recipient') }}">Recipients</a>
+  </nav>
+  <form method="post" action="{{ url_for('main.backup') }}">
+    <button class="secondary" title="Copy the database to the backups folder">Back up</button>
+  </form>
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

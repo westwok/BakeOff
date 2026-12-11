@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Past bakes{% endblock %}
+{% block content %}
+<h1>Past bakes</h1>
+<table class="past-bakes">
+  <thead><tr><th>Date</th><th>Recipient</th><th>Items</th><th class="num">Cost</th><th class="num">Charged</th><th class="num">Margin</th></tr></thead>
+  {% for b in bakes %}
+  {% set groups = b.by_recipient %}
+  <tbody class="bake">
+    {% for g in groups %}
+    <tr>
+      {% if loop.first %}
+      <td rowspan="{{ groups|length + (1 if groups|length > 1 else 0) }}" class="date">
+        <a href="{{ url_for('main.bake', bake_id=b.id) }}">{{ b.date.strftime('%a %d %b %Y') }}</a></td>
+      {% endif %}
+      <td>{{ g.name }}{% if not g.charged %} <span class="muted small">(not charged)</span>{% endif %}</td>
+      <td class="small">{% for i in g.lines %}{{ '%g'|format(i.quantity) }} × {{ i.recipe.name }}{{ ', ' if not loop.last }}{% endfor %}</td>
+      <td class="num">{{ g.cost|money }}</td>
+      <td class="num">{{ g.charge|money if g.charged }}</td>
+      <td class="num">{{ g.margin|money if g.margin is not none }}</td>
+    </tr>
+    {% endfor %}
+    {% if groups|length > 1 %}
+    <tr class="subtotal">
+      <td>Bake total</td><td></td>
+      <td class="num">{{ b.total_cost|money }}</td>
+      <td class="num">{{ b.total_charge|money }}</td>
+      <td class="num">{{ (b.total_charge - b.hall_cost)|money if b.hall_items }}</td>
+    </tr>
+    {% endif %}
+  </tbody>
+  {% else %}
+  <tbody>
+    <tr><td colspan="6" class="muted">No bakes saved yet. Use <a href="{{ url_for('main.plan_bake') }}">Plan a bake</a> and press "Save bake".</td></tr>
+  </tbody>
+  {% endfor %}
+</table>
+{% endblock %}

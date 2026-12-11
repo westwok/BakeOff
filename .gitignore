@@ -1,0 +1,15 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Your data - never commit
+bakeoff.db
+*.db
+backups/
+SourceData/
+migration/
+
+# Local Claude settings
+.claude/settings.local.json

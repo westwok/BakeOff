@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Ingredients & prices{% endblock %}
+{% block content %}
+<h1>Ingredients &amp; prices</h1>
+<div class="toolbar">
+  <form method="get" class="inline">
+    <input name="q" value="{{ q }}" placeholder="Search ingredients" autofocus>
+    <button class="secondary">Search</button>
+    {% if q %}<a href="{{ url_for('main.ingredients') }}">clear</a>{% endif %}
+  </form>
+  <span class="muted small">Prices not checked in the last 6 months (or never) are shown in <span class="stale">amber</span>. Type a new price and press Enter to update it.</span>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Ingredient</th><th>Supplier (used for costing)</th>
+      <th class="num">Pack</th><th class="num">Pack price</th><th class="num">Unit cost</th>
+      <th>Updated</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for ing in ingredients %}
+    {% set p = ing.active_product %}
+    <tr>
+      <td><a href="{{ url_for('main.ingredient', ing_id=ing.id) }}">{{ ing.name }}</a>
+        {% if ing.products|length > 1 %}<span class="tag" title="Other supplier prices on file">+{{ ing.products|length - 1 }}</span>{% endif %}
+      </td>
+      {% if p %}
+        <td>{{ p.supplier.name if p.supplier else '—' }}{% if p.notes %} <span class="muted small">{{ p.notes }}</span>{% endif %}</td>
+        <td class="num">{{ p.pack_size|qty(ing.unit) }}</td>
+        <td class="num">
+          <form method="post" action="{{ url_for('main.product_price', prod_id=p.id) }}" class="inline">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <input type="hidden" name="pack_size" value="{{ p.pack_size }}">
+            £<input class="price" name="pack_price" value="{{ '%.2f'|format(p.pack_price) }}" inputmode="decimal">
+          </form>
+        </td>
+        <td class="num">{{ unit_cost_value(p.cost_per_unit, ing.unit)|money_precise }} <span class="muted small">{{ unit_cost_label(ing.unit) }}</span></td>
+        <td class="{{ 'stale' if not p.last_updated or p.last_updated < stale_before }}">{{ p.last_updated.strftime('%d %b %Y') if p.last_updated else 'not checked' }}</td>
+      {% else %}
+        <td colspan="5"><span class="tag bad">No price</span> <a href="{{ url_for('main.ingredient', ing_id=ing.id) }}">add one</a></td>
+      {% endif %}
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="muted">No ingredients found.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Add an ingredient</h2>
+<form method="post" action="{{ url_for('main.ingredient_new') }}" class="card toolbar">
+  <input name="name" placeholder="Name" required>
+  <select name="unit">{% for u in units %}<option>{{ u }}</option>{% endfor %}</select>
+  <button>Add</button>
+  <span class="muted small">Unit is what recipes measure in: grams, millilitres or individual items.</span>
+</form>
+{% endblock %}

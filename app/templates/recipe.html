@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('main.recipes') }}">← Recipes</a></p>
+<h1>{{ r.name }}</h1>
+
+<div class="totals">
+  <div class="stat"><span class="muted small">Cost per batch</span><b>{{ (s.cost * r.yield_qty)|money if s.cost is not none }}</b></div>
+  <div class="stat"><span class="muted small">Cost per {{ r.yield_unit }}</span><b>{{ s.cost|money }}</b></div>
+  {% if r.sellable %}
+  <div class="stat"><span class="muted small">Selling price</span><b>{{ r.selling_price|money if r.selling_price else '—' }}</b></div>
+  <div class="stat"><span class="muted small">Margin</span>
+    <b class="{{ 'stale' if s.margin is not none and s.margin < 0 }}">{% if s.margin is not none %}{{ s.margin|money }} <span class="small">({{ '%.0f'|format(s.margin_pct) }}%)</span>{% else %}—{% endif %}</b></div>
+  {% endif %}
+</div>
+{% if s.missing %}<p class="flash error">No price for: {{ s.missing|join(', ') }} - costs above are too low until these are priced.</p>{% endif %}
+
+<form method="post" id="recipe-form">
+  <div class="card">
+    <div class="toolbar">
+      <label>Name <input name="name" value="{{ r.name }}" size="32"></label>
+      <label>Category <input name="category" value="{{ r.category or '' }}" list="cats"></label>
+      <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+    </div>
+    <div class="toolbar">
+      <label>One batch makes <input type="number" step="any" name="yield_qty" value="{{ '%g'|format(r.yield_qty) }}"></label>
+      <input name="yield_unit" value="{{ r.yield_unit }}" size="10" title="e.g. doughnut, tray, filling">
+      <label><input type="checkbox" name="sellable" {{ 'checked' if r.sellable }}> Sellable item</label>
+      <label>Selling price £<input class="price" name="selling_price" value="{{ '%.2f'|format(r.selling_price) if r.selling_price is not none }}" inputmode="decimal"> per {{ r.yield_unit }}</label>
+    </div>
+    <label class="small muted">Notes</label>
+    <textarea name="notes">{{ r.notes or '' }}</textarea>
+  </div>
+
+  <h2>Ingredients for one batch</h2>
+  <table>
+    <thead><tr><th>Ingredient / recipe</th><th class="num">Quantity</th><th></th><th class="num">Cost</th><th></th></tr></thead>
+    <tbody>
+    {% for line, cost in line_rows %}
+      <tr>
+        {% if line.ingredient %}
+          <td><a href="{{ url_for('main.ingredient', ing_id=line.ingredient.id) }}">{{ line.ingredient.name }}</a></td>
+          <td class="num"><input type="number" step="any" name="line_{{ line.id }}" value="{{ '%g'|format(line.quantity) }}"></td>
+          <td class="muted">{{ line.ingredient.unit }}</td>
+        {% else %}
+          <td><a href="{{ url_for('main.recipe', recipe_id=line.sub_recipe.id) }}">{{ line.sub_recipe.name }}</a> <span class="tag">recipe</span></td>
+          <td class="num"><input type="number" step="any" name="line_{{ line.id }}" value="{{ '%g'|format(line.quantity) }}"></td>
+          <td class="muted">{{ line.sub_recipe.yield_unit }}</td>
+        {% endif %}
+        <td class="num">{% if cost is not none %}{{ cost|money_precise }}{% else %}<span class="tag bad">no price</span>{% endif %}</td>
+        <td><button class="link" form="del-{{ line.id }}" title="Remove line">✕</button></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="muted">No ingredients yet - add some below.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><button>Save recipe</button></p>
+</form>
+{% for line, cost in line_rows %}
+  <form id="del-{{ line.id }}" method="post" action="{{ url_for('main.recipe_line_delete', line_id=line.id) }}" class="inline"></form>
+{% endfor %}
+
+<form method="post" action="{{ url_for('main.recipe_line_add', recipe_id=r.id) }}" class="card toolbar">
+  <b>Add</b>
+  <input type="number" step="any" name="quantity" placeholder="Qty" required>
+  <select name="item" required>
+    <option value="">choose…</option>
+    <optgroup label="Ingredients">
+      {% for i in ingredients %}<option value="i:{{ i.id }}">{{ i.name }} ({{ i.unit }})</option>{% endfor %}
+    </optgroup>
+    <optgroup label="Other recipes (quantity in their units)">
+      {% for sr in sub_recipes %}<option value="r:{{ sr.id }}">{{ sr.name }} ({{ sr.yield_unit }})</option>{% endfor %}
+    </optgroup>
+  </select>
+  <button class="secondary">Add line</button>
+</form>
+
+{% if used_in %}
+<p class="muted">Used inside: {% for u in used_in %}<a href="{{ url_for('main.recipe', recipe_id=u.id) }}">{{ u.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+{% endif %}
+
+<div class="toolbar">
+  <form method="post" action="{{ url_for('main.recipe_duplicate', recipe_id=r.id) }}" class="inline"><button class="secondary">Duplicate</button></form>
+  <form method="post" action="{{ url_for('main.recipe_delete', recipe_id=r.id) }}" class="inline"
+        onsubmit='return confirm({{ ("Delete " ~ r.name ~ "? This cannot be undone.")|tojson }})'><button class="secondary">Delete</button></form>
+</div>
+{% endblock %}

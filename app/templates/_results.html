@@ -1,0 +1,113 @@
+{# Shared by Plan a bake and saved bake pages. Needs `results`. #}
+<div class="totals">
+  <div class="stat"><span class="muted small">Total charged</span><b>{{ results.total_charge|money if results.hall_rows and not results.unpriced else '—' }}</b></div>
+  <div class="stat"><span class="muted small">Cost of charged items</span><b>{{ results.hall_cost|money }}</b></div>
+  <div class="stat"><span class="muted small">Margin</span><b>{{ results.margin|money if results.margin is not none else '—' }}</b></div>
+  {% if results.other_rows %}
+  <div class="stat"><span class="muted small">Cost of the rest</span><b>{{ results.other_cost|money }}</b></div>
+  {% endif %}
+  <div class="stat"><span class="muted small">Shopping (whole packs)</span><b>{{ results.shop_total|money }}</b></div>
+</div>
+
+{% if results.unpriced %}
+<p class="flash error">No selling price yet for: {{ results.unpriced|join(', ') }}. Set them on the recipe pages to get the email and save the bake.</p>
+{% endif %}
+
+<h2>By recipient</h2>
+<table class="by-recipient">
+  <thead><tr><th>Recipient</th><th class="num">Items</th><th class="num">Ingredient cost</th><th class="num">Charge</th><th class="num">Margin</th></tr></thead>
+  <tbody>
+  {% for g in results.groups %}
+    <tr>
+      <td><a href="#for-{{ loop.index }}">{{ g.name }}</a>{% if not g.charged %} <span class="muted small">(not charged)</span>{% endif %}</td>
+      <td class="num">{{ '%g'|format(g.qty) }}</td>
+      <td class="num">{{ g.cost|money }}</td>
+      <td class="num">{% if g.charged %}{{ g.charge|money if not g.unpriced else '—' }}{% endif %}</td>
+      <td class="num">{{ g.margin|money if g.margin is not none }}</td>
+    </tr>
+  {% endfor %}
+  {% if results.groups|length > 1 %}
+  <tr class="total"><td>Total</td>
+    <td class="num">{{ '%g'|format(results.groups|sum(attribute='qty')) }}</td>
+    <td class="num">{{ results.total_cost|money }}</td>
+    <td class="num">{{ results.total_charge|money if results.hall_rows and not results.unpriced }}</td>
+    <td class="num">{{ results.margin|money if results.margin is not none }}</td></tr>
+  {% endif %}
+  </tbody>
+</table>
+{% if not results.hall_rows %}
+<p class="muted">Nothing in this bake is charged, so there's no email.</p>
+{% endif %}
+
+{% for g in results.groups %}
+<h2 id="for-{{ loop.index }}">For {{ g.name }}{% if not g.charged %} <span class="muted small">(not charged)</span>{% endif %}</h2>
+<table>
+  {% if g.charged %}
+  <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Cost each</th><th class="num">Price each</th><th class="num">Charge</th><th class="num">Margin</th><th></th></tr></thead>
+  {% else %}
+  <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Cost each</th><th class="num">Cost</th><th></th></tr></thead>
+  {% endif %}
+  <tbody>
+  {% for row in g.rows %}
+    <tr>
+      <td><a href="{{ url_for('main.recipe', recipe_id=row.recipe.id) }}">{{ row.recipe.name }}</a></td>
+      <td class="num">{{ '%g'|format(row.qty) }} <span class="muted small">{{ row.recipe.yield_unit }}</span></td>
+      <td class="num">{{ row.unit_cost|money }}</td>
+      {% if g.charged %}
+      <td class="num">{{ row.price|money }}</td>
+      <td class="num">{{ row.line_charge|money }}</td>
+      <td class="num">{% if row.line_charge is not none %}{{ (row.line_charge - row.line_cost)|money }}{% endif %}</td>
+      {% else %}
+      <td class="num">{{ row.line_cost|money }}</td>
+      {% endif %}
+      <td>
+        {% if row.below_cost %}<span class="tag bad">priced below cost</span>{% endif %}
+        {% if row.missing %}<span class="tag warn" title="{{ row.missing|join(', ') }}">some ingredients unpriced</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  {% if g.charged %}
+  <tr class="total"><td>Total</td><td></td><td class="num">{{ g.cost|money }}</td><td></td>
+    <td class="num">{{ g.charge|money if not g.unpriced }}</td>
+    <td class="num">{{ g.margin|money if g.margin is not none }}</td><td></td></tr>
+  {% else %}
+  <tr class="total"><td>Total</td><td></td><td></td><td class="num">{{ g.cost|money }}</td><td></td></tr>
+  {% endif %}
+  </tbody>
+</table>
+{% if g.email %}
+<h3>Email for {{ g.name }}</h3>
+<div class="email" id="email-body-{{ loop.index }}">{{ g.email }}</div>
+<p class="no-print"><button type="button" onclick="copyEmail(this, 'email-body-{{ loop.index }}')">Copy email text</button></p>
+{% endif %}
+{% endfor %}
+<script>
+function copyEmail(btn, id) {
+  navigator.clipboard.writeText(document.getElementById(id).innerText).then(function () {
+    btn.textContent = 'Copied ✓';
+    setTimeout(function () { btn.textContent = 'Copy email text'; }, 2000);
+  });
+}
+</script>
+
+<h2>Shopping list</h2>
+<p class="muted small no-print">For everything in the bake (every recipient), including fillings and dough. Packs are rounded up - check your cupboard first.</p>
+<div class="row">
+{% for supplier, lines in results.shopping.items() %}
+  <div class="card grow">
+    <h3>{{ supplier }}</h3>
+    <table class="small">
+      <thead><tr><th>Ingredient</th><th class="num">Needed</th><th class="num">Packs</th><th class="num">Cost</th></tr></thead>
+      {% for l in lines %}
+      <tr>
+        <td><a href="{{ url_for('main.ingredient', ing_id=l.ingredient.id) }}">{{ l.ingredient.name }}</a></td>
+        <td class="num">{{ l.quantity|qty(l.ingredient.unit) }}</td>
+        <td class="num">{% if l.packs is not none %}{{ l.packs }} × {{ l.product.pack_size|qty(l.ingredient.unit) }}{% else %}<span class="tag bad">no price</span>{% endif %}</td>
+        <td class="num">{{ l.cost_of_packs|money }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endfor %}
+</div>
+<p class="no-print"><button type="button" class="secondary" onclick="window.print()">Print</button></p>

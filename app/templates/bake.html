@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Bake {{ b.date.strftime('%d %b %Y') }}{% endblock %}
+{% block content %}
+<p class="small no-print"><a href="{{ url_for('main.bakes') }}">← Past bakes</a></p>
+<h1>Bake on {{ b.date.strftime('%A %d %B %Y') }}</h1>
+{% if b.notes %}<p>{{ b.notes }}</p>{% endif %}
+<p class="muted small no-print">Charges and costs are as they were when the bake was saved. The shopping list uses today's prices.</p>
+<div class="toolbar no-print">
+  <a class="button secondary" href="{{ url_for('main.bake_reuse', bake_id=b.id) }}">Plan a new bake with these quantities</a>
+  <form method="post" action="{{ url_for('main.bake_delete', bake_id=b.id) }}" class="inline"
+        onsubmit="return confirm('Delete this saved bake? This cannot be undone.')"><button class="secondary">Delete</button></form>
+</div>
+{% include "_results.html" %}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Plan a bake{% endblock %}
+{% block content %}
+<h1>Plan a bake</h1>
+<form method="post" action="{{ url_for('main.plan_bake') }}">
+  <div class="card toolbar">
+    <label>Bake date <input type="date" name="bake_date" value="{{ bake_date.isoformat() }}"></label>
+    <input name="notes" value="{{ notes }}" placeholder="Note for the email (optional)" size="40">
+  </div>
+  <p class="muted small">Charged columns
+    ({% for w in recipients if w.charge_hall %}<b>{{ w.name }}</b>{{ ', ' if not loop.last }}{% endfor %})
+    each get their own email; the others are just costed. The shopping list covers every column.
+    <a href="{{ url_for('main.recipients') }}">Change recipients</a></p>
+
+  {% for category, items in groups.items() %}
+  <h3>{{ category }}</h3>
+  <table class="qty-table">
+    <thead><tr><th>Item</th>
+      {% for w in recipients %}<th class="num {{ 'hall' if w.charge_hall }}">{{ w.name }}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for r in items %}
+      {% set ns = namespace(any=false) %}
+      {% for w in recipients %}{% if quantities.get((r.id, w.id)) %}{% set ns.any = true %}{% endif %}{% endfor %}
+      <tr class="{{ 'has-qty' if ns.any }}">
+        <td>{{ r.name }}{% if not r.selling_price %} <span class="tag warn" title="No selling price">£?</span>{% endif %}
+          {% if r.yield_unit not in ('doughnut', 'each') %}<span class="muted small">({{ r.yield_unit }})</span>{% endif %}</td>
+        {% for w in recipients %}
+          {% set q = quantities.get((r.id, w.id)) %}
+          <td class="num {{ 'hall' if w.charge_hall }}"><input type="number" min="0" step="any" name="q_{{ r.id }}_{{ w.id }}"
+              value="{{ '%g'|format(q) if q }}" aria-label="{{ r.name }} for {{ w.name }}"></td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No sellable recipes yet - tick "Sellable item" on a recipe.</p>
+  {% endfor %}
+
+  <p class="toolbar">
+    <button name="action" value="calculate">Work it out</button>
+    <button name="action" value="save" class="secondary">Save bake</button>
+    <a href="{{ url_for('main.plan_bake') }}">clear</a>
+  </p>
+</form>
+
+{% if results %}
+  {% include "_results.html" %}
+{% endif %}
+{% endblock %}

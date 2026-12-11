@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Recipients{% endblock %}
+{% block content %}
+<h1>Who the bakes are for</h1>
+<p class="muted">Each recipient gets its own quantity column on <a href="{{ url_for('main.plan_bake') }}">Plan a bake</a>.
+  Recipients with <b>Charge</b> ticked are charged at selling price and each get their own email; the others are just costed.
+  Everyone's items go on the shopping list.</p>
+<form method="post" action="{{ url_for('main.recipients') }}" id="recipients-form">
+<table style="width:auto">
+  <thead><tr><th>Name</th><th>Charge</th><th>Show on Plan a bake</th><th class="num">Order</th><th></th></tr></thead>
+  <tbody>
+  {% for w in recipients %}
+    <tr>
+      <td><input name="name_{{ w.id }}" value="{{ w.name }}"></td>
+      <td><input type="checkbox" name="charge_{{ w.id }}" {{ 'checked' if w.charge_hall }}></td>
+      <td><input type="checkbox" name="active_{{ w.id }}" {{ 'checked' if w.active }}></td>
+      <td class="num"><input type="number" name="position_{{ w.id }}" value="{{ w.position }}" style="width:60px"></td>
+      <td>{% if w.id not in used %}<button class="link" form="delete-{{ w.id }}" title="Remove">✕</button>{% endif %}</td>
+    </tr>
+  {% endfor %}
+    <tr>
+      <td><input name="new_name" placeholder="Add someone, e.g. Prep Fayre"></td>
+      <td><input type="checkbox" name="new_charge"></td>
+      <td></td><td></td><td></td>
+    </tr>
+  </tbody>
+</table>
+<p><button>Save</button></p>
+</form>
+{% for w in recipients if w.id not in used %}
+<form method="post" action="{{ url_for('main.recipient_delete', rec_id=w.id) }}" id="delete-{{ w.id }}" class="inline"
+      onsubmit='return confirm({{ ("Remove " ~ w.name ~ "?")|tojson }})'></form>
+{% endfor %}
+{% endblock %}

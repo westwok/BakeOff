@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Recipes{% endblock %}
+{% block content %}
+<h1>Recipes</h1>
+<p class="muted">Sold items show cost, selling price and margin per unit. Fillings and doughs are building blocks used inside other recipes.</p>
+
+{% for category, items in groups.items() %}
+<h2>{{ category }}</h2>
+<table>
+  <thead><tr><th>Recipe</th><th>Makes</th><th class="num">Cost each</th><th class="num">Selling price</th><th class="num">Margin</th><th></th></tr></thead>
+  <tbody>
+  {% for s in items %}{% set r = s.recipe %}
+    <tr>
+      <td><a href="{{ url_for('main.recipe', recipe_id=r.id) }}">{{ r.name }}</a>
+        {% if not r.sellable %}<span class="tag">building block</span>{% endif %}</td>
+      <td class="muted">{{ '%g'|format(r.yield_qty) }} {{ r.yield_unit }}</td>
+      <td class="num">{{ s.cost|money }} <span class="muted small">/ {{ r.yield_unit }}</span></td>
+      <td class="num">{% if r.sellable %}{{ r.selling_price|money if r.selling_price else '' }}{% endif %}</td>
+      <td class="num">
+        {% if s.margin is not none %}
+          <span class="{{ 'tag bad' if s.margin < 0 }}">{{ s.margin|money }} ({{ '%.0f'|format(s.margin_pct) }}%)</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if r.sellable and not r.selling_price %}<span class="tag warn">needs selling price</span>{% endif %}
+        {% if s.missing %}<span class="tag bad" title="{{ s.missing|join(', ') }}">missing prices: {{ s.missing|length }}</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<h2>New recipe</h2>
+<form method="post" action="{{ url_for('main.recipe_new') }}" class="card toolbar">
+  <input name="name" placeholder="Recipe name" required>
+  <input name="category" placeholder="Category (e.g. Cakes)" list="cats">
+  <datalist id="cats">{% for c in groups %}<option value="{{ c }}">{% endfor %}</datalist>
+  <button>Create</button>
+  <span class="muted small">Or open an existing recipe and use "Duplicate" to make a variation.</span>
+</form>
+{% endblock %}

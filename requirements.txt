@@ -1,0 +1,8 @@
+flask
+flask-sqlalchemy
+openpyxl
+rapidfuzz
+pdfplumber
+anthropic
+python-dotenv
+pytest

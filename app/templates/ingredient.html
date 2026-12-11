@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ ing.name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="{{ url_for('main.ingredients') }}">← Ingredients &amp; prices</a></p>
+<h1>{{ ing.name }}</h1>
+
+<form method="post" class="card toolbar">
+  <label>Name <input name="name" value="{{ ing.name }}"></label>
+  <label>Measured in
+    <select name="unit">{% for u in units %}<option {{ 'selected' if u == ing.unit }}>{{ u }}</option>{% endfor %}</select>
+  </label>
+  <button class="secondary">Save</button>
+</form>
+
+<h2>Supplier prices</h2>
+<table>
+  <thead><tr><th></th><th>Supplier</th><th>Notes</th><th class="num">Pack size ({{ ing.unit }})</th><th class="num">Pack price</th>
+    <th class="num">{{ unit_cost_label(ing.unit)|capitalize }}</th><th>Updated</th><th></th></tr></thead>
+  <tbody>
+  {% set active = ing.active_product %}
+  {% for p in ing.products|sort(attribute='pack_price') %}
+    <tr>
+      <td>
+        {% if active and p.id == active.id %}
+          <span class="tag ok" title="{{ 'Chosen' if ing.preferred_product_id == p.id else 'Cheapest' }} - used for costing">used</span>
+        {% else %}
+          <form method="post" action="{{ url_for('main.product_prefer', prod_id=p.id) }}" class="inline"><button class="link" title="Use this price for costing">use</button></form>
+        {% endif %}
+      </td>
+      <td>{{ p.supplier.name if p.supplier else '—' }}</td>
+      <td class="small muted">{{ p.notes or '' }}</td>
+      {% set fid = 'price-' ~ p.id %}
+      <td class="num"><input form="{{ fid }}" type="number" step="any" name="pack_size" value="{{ '%g'|format(p.pack_size) }}"></td>
+      <td class="num">£<input form="{{ fid }}" class="price" name="pack_price" value="{{ '%.2f'|format(p.pack_price) }}" inputmode="decimal"></td>
+      <td class="num">{{ unit_cost_value(p.cost_per_unit, ing.unit)|money_precise }}</td>
+      <td class="{{ 'stale' if not p.last_updated or p.last_updated < stale_before }}">{{ p.last_updated.strftime('%d %b %Y') if p.last_updated else 'not checked' }}</td>
+      <td><form id="{{ fid }}" method="post" action="{{ url_for('main.product_price', prod_id=p.id) }}" class="inline"><button class="secondary">Update</button></form></td>
+      <td>
+        <form method="post" action="{{ url_for('main.product_delete', prod_id=p.id) }}" class="inline"
+              onsubmit="return confirm('Remove this supplier price?')"><button class="link" title="Remove">✕</button></form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="9"><span class="tag bad">No price yet</span> - recipes using {{ ing.name }} can't be fully costed.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="muted small">"Update" with the same price just marks it as checked today.</p>
+
+<form method="post" action="{{ url_for('main.product_new', ing_id=ing.id) }}" class="card toolbar">
+  <b>Add a supplier price</b>
+  <input name="supplier" list="suppliers" placeholder="Supplier">
+  <datalist id="suppliers">{% for s in suppliers %}<option value="{{ s.name }}">{% endfor %}</datalist>
+  <input name="notes" placeholder="Brand / notes">
+  <input type="number" step="any" name="pack_size" placeholder="Pack size ({{ ing.unit }})" required style="width:140px">
+  £<input class="price" name="pack_price" placeholder="Price" required inputmode="decimal">
+  <label class="small"><input type="checkbox" name="preferred"> use for costing</label>
+  <button>Add</button>
+</form>
+
+<h2>Price history</h2>
+{% set any_history = namespace(v=false) %}
+{% for p in ing.products %}{% if p.history %}{% set any_history.v = true %}
+<div class="card">
+  <b>{{ p.supplier.name if p.supplier else 'No supplier' }}</b> <span class="muted small">{{ p.notes or '' }}</span>
+  <div class="row">
+    <div>{{ price_chart(p.history) }}</div>
+    <table class="grow small">
+      <thead><tr><th>Date</th><th class="num">Price</th><th class="num">Pack</th><th class="num">{{ unit_cost_label(ing.unit) }}</th><th>Source</th></tr></thead>
+      {% for h in p.history|reverse %}
+      <tr><td>{{ h.date.strftime('%d %b %Y') }}</td><td class="num">{{ h.price|money }}</td><td class="num">{{ h.pack_size|qty(ing.unit) }}</td>
+        <td class="num">{{ unit_cost_value(h.price / h.pack_size, ing.unit)|money_precise }}</td><td class="muted">{{ h.source }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endif %}{% endfor %}
+{% if not any_history.v %}<p class="muted">No price changes recorded yet.</p>{% endif %}
+
+<h2>Used in</h2>
+{% if used_in %}
+  <p>{% for r in used_in %}<a href="{{ url_for('main.recipe', recipe_id=r.id) }}">{{ r.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+{% else %}<p class="muted">Not used in any recipe.</p>{% endif %}
+{% endblock %}
